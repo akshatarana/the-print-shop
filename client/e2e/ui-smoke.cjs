@@ -156,6 +156,44 @@ async function openJob(page, num, tab) {
       await ctx.close();
     });
 
+    // Public catalogue: a visitor (not signed in) browses, filters and requests a quote
+    let webRef;
+    await step('Visitor browses the catalogue and requests a quote (no sign-in)', async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => pageErrors.push(`visitor: ${e.message}`));
+      await page.goto(BASE + '/products');
+      await page.getByRole('heading', { name: 'Our products' }).waitFor();
+      await page.getByRole('tab', { name: 'Signage' }).click();
+      assert.equal(await page.getByRole('link', { name: /Flex Banners/ }).count(), 0, 'category filter should hide other categories');
+      await page.getByRole('link', { name: /Shop Front Signboards/ }).click();
+      await page.getByRole('heading', { name: 'Shop Front Signboards', level: 1 }).waitFor();
+      await page.getByLabel('Your name').fill('UI Visitor');
+      await page.getByLabel('Phone / WhatsApp').fill('+971 56 777 1234');
+      await page.getByLabel('What do you need?').fill('Lightbox sign 4 x 1 m for a cafe');
+      await page.getByRole('button', { name: 'Request a quote' }).click();
+      const t = await page.getByText(/Your reference is/).textContent();
+      webRef = t.match(/ENQ-\d{4}-\d{4}/)[0];
+      await ctx.close();
+    });
+
+    await step('Support sees the website enquiry; owner archives a product and it leaves the website', async () => {
+      const s = await session(browser, 'support@printshop.demo');
+      await s.page.goto(BASE + '/enquiries?q=' + webRef);
+      await s.page.getByText(webRef).first().waitFor();
+      await s.ctx.close();
+      const o = await session(browser, 'owner@printshop.demo');
+      await o.page.goto(BASE + '/catalogue');
+      const card = o.page.locator('div.overflow-hidden', { has: o.page.getByText('Window Frosting', { exact: true }) }).first();
+      await card.getByRole('button', { name: 'Archive' }).click();
+      await toast(o.page, 'archived');
+      await o.page.goto(BASE + '/products');
+      await o.page.getByRole('heading', { name: 'Our products' }).waitFor();
+      await o.page.getByRole('link', { name: /Flex Banners/ }).waitFor();
+      assert.equal(await o.page.getByRole('link', { name: /Window Frosting/ }).count(), 0, 'archived product must not be public');
+      await o.ctx.close();
+    });
+
     // Board renders for the owner with all stage columns
     await step('Owner sees the Kanban board with stage columns', async () => {
       const { ctx, page } = await session(browser, 'owner@printshop.demo');

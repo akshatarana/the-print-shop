@@ -7,6 +7,11 @@ Sign in at the business's app address. Your dashboard shows what needs your atte
 - When the customer confirms, choose **Convert to job**.
 - When a customer approves or rejects artwork, open the job's **Artwork** tab and choose **Record customer decision**. Attach the WhatsApp screenshot or email as evidence.
 
+**Product Catalogue (Owner, Accounts & Operations, Support)**
+- The public products page is at `/products`. Customers can browse it and request a quote without signing in.
+- Each request appears under **Enquiries** with source "Website", and you get a notification.
+- Edit products, prices, lead times and photos under **Product Catalogue**. **Archive** hides a product from the website, and **Restore** brings it back.
+
 **Designer**
 - Your assigned jobs and tasks are under **Tasks & Assignments**.
 - Upload each artwork version in the job's **Artwork** tab, then choose **Submit for approval**.

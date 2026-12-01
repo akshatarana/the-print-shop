@@ -7,3 +7,4 @@ export * from './tasks';
 export * from './operations';
 export * from './finance';
 export * from './settings';
+export * from './products';

@@ -79,7 +79,7 @@ export const ROLE_LABEL: Record<string, string> = { owner: 'Owner / Admin', oper
 /** Permission keys mirrored from the server (server is the authority). */
 export const P = {
   DASHBOARD_VIEW: 'dashboard:view', CUSTOMERS_VIEW: 'customers:view', CUSTOMERS_MANAGE: 'customers:manage', CUSTOMERS_IMPORT: 'customers:import',
-  ENQUIRIES_VIEW: 'enquiries:view', ENQUIRIES_MANAGE: 'enquiries:manage', ENQUIRIES_CONVERT: 'enquiries:convert', QUOTATIONS_MANAGE: 'quotations:manage',
+  ENQUIRIES_VIEW: 'enquiries:view', ENQUIRIES_MANAGE: 'enquiries:manage', ENQUIRIES_CONVERT: 'enquiries:convert', QUOTATIONS_MANAGE: 'quotations:manage', PRODUCTS_MANAGE: 'products:manage',
   JOBS_VIEW_ALL: 'jobs:view_all', JOBS_VIEW_ASSIGNED: 'jobs:view_assigned', JOBS_EDIT: 'jobs:edit', JOBS_ASSIGN: 'jobs:assign', JOBS_STAGE_ANY: 'jobs:stage_any', JOBS_CANCEL: 'jobs:cancel',
   TASKS_MANAGE: 'tasks:manage', TASKS_UPDATE_OWN: 'tasks:update_own', ARTWORK_UPLOAD: 'artwork:upload', ARTWORK_RECORD_APPROVAL: 'artwork:record_approval', OVERRIDE_PRODUCTION: 'override:production',
   PHOTOS_UPLOAD: 'photos:upload', QC_PERFORM: 'qc:perform', HANDOVER_CREATE: 'handover:create', DELIVERY_MANAGE: 'delivery:manage', DELIVERY_UPDATE: 'delivery:update',

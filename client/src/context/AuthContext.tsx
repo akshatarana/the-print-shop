@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import { api, setUnauthorizedHandler } from '@/services/api';
 
 export interface CurrentUser {
@@ -27,14 +28,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
   const qc = useQueryClient();
+  // The public catalogue (/products) needs no session, so don't ask for one until a staff page is opened.
+  const isPublic = useLocation().pathname.startsWith('/products');
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
-    api.get<CurrentUser>('/auth/me').then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
     setUnauthorizedHandler(() => {
       setUser(null);
       qc.clear();
     });
   }, [qc]);
+
+  useEffect(() => {
+    if (isPublic || checked) return;
+    setChecked(true);
+    api.get<CurrentUser>('/auth/me').then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
+  }, [isPublic, checked]);
 
   const login = useCallback(async (email: string, password: string) => {
     qc.clear();

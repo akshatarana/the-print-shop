@@ -24,3 +24,4 @@ export * from './Notification';
 export * from './ActivityLog';
 export * from './FileReference';
 export * from './Setting';
+export * from './Product';

@@ -7,6 +7,7 @@ import { env } from '../../config/env';
 import { createApp } from '../../app';
 import { seedBaseData } from './baseData';
 import { loginAll, runScenario } from './lifecycle';
+import { seedDemoProducts } from './demoProducts';
 
 export async function seedDemoData(log: (m: string) => void = console.log) {
   // The in-process HTTP client talks plain HTTP, so Secure cookies must be off while seeding.
@@ -14,6 +15,7 @@ export async function seedDemoData(log: (m: string) => void = console.log) {
   env.cookieSecure = false;
   try {
     const { customers } = await seedBaseData();
+    await seedDemoProducts(log);
     const app = createApp({ logRequests: false });
     const { s, ids } = await loginAll(app);
     const c = (i: number) => ({ id: String(customers[i]._id) });

@@ -26,6 +26,10 @@ const StaffPage = lazy(() => import('@/pages/StaffPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
 const ActivityPage = lazy(() => import('@/pages/ActivityPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+const ProductsAdminPage = lazy(() => import('@/pages/ProductsAdminPage'));
+const PublicLayout = lazy(() => import('@/features/catalogue/PublicLayout'));
+const CatalogPage = lazy(() => import('@/pages/CatalogPage'));
+const ProductPage = lazy(() => import('@/pages/ProductPage'));
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -46,10 +50,16 @@ export default function AppRoutes() {
     <Suspense fallback={<Loading className="min-h-dvh" />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        {/* Public website catalogue – no sign-in */}
+        <Route element={<PublicLayout />}>
+          <Route path="/products" element={<CatalogPage />} />
+          <Route path="/products/:slug" element={<ProductPage />} />
+        </Route>
         <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
           <Route index element={<DashboardPage />} />
           <Route path="enquiries" element={<Guard any={[P.ENQUIRIES_VIEW]}><EnquiriesPage /></Guard>} />
           <Route path="enquiries/:id" element={<Guard any={[P.ENQUIRIES_VIEW]}><EnquiryDetailPage /></Guard>} />
+          <Route path="catalogue" element={<Guard any={[P.PRODUCTS_MANAGE]}><ProductsAdminPage /></Guard>} />
           <Route path="customers" element={<Guard any={[P.CUSTOMERS_VIEW]}><CustomersPage /></Guard>} />
           <Route path="customers/:id" element={<Guard any={[P.CUSTOMERS_VIEW]}><CustomerDetailPage /></Guard>} />
           <Route path="jobs" element={<Guard any={[P.JOBS_VIEW_ALL, P.JOBS_VIEW_ASSIGNED]}><JobsPage /></Guard>} />

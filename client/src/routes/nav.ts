@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bell, Camera, CheckSquare, ClipboardList, CreditCard, FileCheck2, Inbox, KanbanSquare, LayoutDashboard, Receipt, Settings, Truck, UserCog, Users } from 'lucide-react';
+import { Activity, BarChart3, Bell, Camera, CheckSquare, ClipboardList, CreditCard, FileCheck2, Inbox, KanbanSquare, LayoutDashboard, Package, Receipt, Settings, Truck, UserCog, Users } from 'lucide-react';
 import { P } from '@/utils/constants';
 
 export interface NavItem { to: string; label: string; icon: any; any?: string[]; section?: string }
@@ -8,6 +8,7 @@ export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, any: [P.DASHBOARD_VIEW], section: 'Overview' },
   { to: '/enquiries', label: 'Enquiries', icon: Inbox, any: [P.ENQUIRIES_VIEW], section: 'Sales' },
   { to: '/customers', label: 'Customers', icon: Users, any: [P.CUSTOMERS_VIEW], section: 'Sales' },
+  { to: '/catalogue', label: 'Product Catalogue', icon: Package, any: [P.PRODUCTS_MANAGE], section: 'Sales' },
   { to: '/jobs', label: 'Jobs', icon: ClipboardList, any: [P.JOBS_VIEW_ALL, P.JOBS_VIEW_ASSIGNED], section: 'Operations' },
   { to: '/board', label: 'Workflow Board', icon: KanbanSquare, any: [P.JOBS_VIEW_ALL, P.JOBS_VIEW_ASSIGNED], section: 'Operations' },
   { to: '/tasks', label: 'Tasks & Assignments', icon: CheckSquare, any: [P.TASKS_MANAGE, P.TASKS_UPDATE_OWN], section: 'Operations' },

@@ -69,6 +69,7 @@ export default function LoginPage() {
             </CardContent>
           </Card>
         )}
+        <p className="text-center text-sm text-slate-300"><a href="/products" className="underline-offset-4 hover:underline">Customer? Browse our products →</a></p>
       </div>
     </div>
   );

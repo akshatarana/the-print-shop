@@ -14,6 +14,7 @@ A private web app for a printing and signage business. It tracks every job from 
 - Payments, adjustments, reversals and refunds, all append-only. Balance = Order + Charges − Discounts − Verified payments + Refunds. Expenses can be voided but never deleted.
 - In-app notifications and reminders, global search, 10 reports with CSV/Excel export, customer import.
 - Audit log, rate limiting, CSRF protection, account lockout, and an httpOnly session cookie.
+- **Public product catalogue** at `/products`, with no sign-in. It has categories, search, product pages and a quote form. Each quote request creates a website enquiry and notifies Support and Accounts & Operations. Staff with `products:manage` (Owner, Accounts & Operations, Support) edit products and photos under **Product Catalogue**. Archived products are hidden, never deleted.
 
 ## Run it locally
 

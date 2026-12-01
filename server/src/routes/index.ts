@@ -20,6 +20,7 @@ import * as fin from '../controllers/financeController';
 import * as reports from '../controllers/reportController';
 import * as dash from '../controllers/dashboardController';
 import * as misc from '../controllers/miscController';
+import * as products from '../controllers/productController';
 
 const r = Router();
 const id = validate(idParam, 'params');
@@ -32,8 +33,23 @@ r.post('/auth/logout', requireAuth, h(auth.logout));
 r.get('/auth/me', requireAuth, h(auth.me));
 r.post('/auth/change-password', requireAuth, validate(v.changePasswordSchema), h(auth.changePassword));
 
+// ---- Public website catalogue (no sign-in) ----
+const publicEnquiryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: env.isTest ? 1000 : 5, standardHeaders: 'draft-7', legacyHeaders: false, message: { success: false, error: { code: 'RATE_LIMIT', message: 'Too many enquiries from this connection. Please call or WhatsApp us instead.' } } });
+r.get('/public/products', validate(v.productListQuery, 'query'), h(products.listPublicProducts));
+r.get('/public/products/:id/image', id, h(products.publicProductImage));
+r.get('/public/products/by-slug/:slug', h(products.getPublicProduct));
+r.post('/public/enquiries', publicEnquiryLimiter, validate(v.publicEnquirySchema), h(products.createPublicEnquiry));
+
 // Everything below requires a session.
 r.use(requireAuth);
+
+// ---- Product catalogue management ----
+r.get('/products', authorize(P.PRODUCTS_MANAGE), validate(v.productListQuery, 'query'), h(products.listProducts));
+r.post('/products', authorize(P.PRODUCTS_MANAGE), validate(v.productSchema), h(products.createProduct));
+r.get('/products/:id', authorize(P.PRODUCTS_MANAGE), id, h(products.getProduct));
+r.patch('/products/:id', authorize(P.PRODUCTS_MANAGE), id, validate(v.productUpdateSchema), h(products.updateProduct));
+r.get('/products/:id/image', authorize(P.PRODUCTS_MANAGE), id, h(products.staffProductImage));
+r.post('/products/:id/image', authorize(P.PRODUCTS_MANAGE), id, uploadImages.single('image'), h(products.uploadProductImage));
 
 // ---- Staff ----
 r.get('/users', h(users.listUsers));

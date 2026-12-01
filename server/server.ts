@@ -6,6 +6,7 @@ import { startScheduler } from './src/services/scheduler';
 import { logger } from './src/utils/logger';
 import { User } from './src/models';
 import { seedDemoData } from './src/scripts/lib/demoSeed';
+import { seedDemoProducts } from './src/scripts/lib/demoProducts';
 
 async function main() {
   await connectDB();
@@ -15,6 +16,9 @@ async function main() {
   if (process.env.DEMO_SEED_IF_EMPTY === 'true' && (await User.estimatedDocumentCount()) === 0) {
     logger.info('Empty database and DEMO_SEED_IF_EMPTY=true: loading demo data');
     await seedDemoData((m) => logger.info(m));
+  } else if (process.env.DEMO_SEED_IF_EMPTY === 'true') {
+    // Preview databases seeded before the catalogue existed get the demo products too.
+    await seedDemoProducts((m) => logger.info(m));
   }
   const app = createApp();
   app.listen(env.port, () => logger.info(`The Print Shop API listening on :${env.port}`, { storage: env.storageDriver }));
