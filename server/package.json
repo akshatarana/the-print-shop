@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/scripts/seed.ts",
     "create-owner": "tsx src/scripts/createOwner.ts",
+    "google-auth": "tsx src/scripts/googleAuth.ts",
     "test": "vitest run"
   },
   "keywords": [],

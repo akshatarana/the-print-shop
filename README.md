@@ -6,7 +6,7 @@ A private web app for a printing and signage business. It tracks every job from 
 
 ## What's in milestone 1
 
-- Five roles enforced on the server: Owner/Admin, Accounts & Operations, Customer Support, Designer, Production/Installation. Roles and permissions are editable data.
+- Five roles enforced on the server: Owner/Admin, Accounts & Operations, Customer Support, Designer, Production/Installation. Roles are stored as data, and the owner can view the role matrix in the app.
 - Enquiries, customers, quotations, and convert-to-job with a unique job number (`PS-YYYY-NNNN`, generated inside a transaction).
 - The job card, a 7-stage workflow plus On Hold and Cancelled, and a Kanban board with drag and drop.
 - Production gates: artwork approval recorded (or an owner override with a reason), AND advance verified (or credit terms). Dispatch requires a passed QC. Completion requires delivery done and a zero balance (or credit terms).
@@ -57,7 +57,11 @@ npm run test:ui   # browser end-to-end through the real UI (needs the dev server
 
 ## Deploy
 
-See [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) for the hosted preview on Render with MongoDB Atlas.
+- [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md): hosted preview on Render with MongoDB Atlas
+- [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md): connecting the business's Google Drive
+- [docs/BACKUP.md](docs/BACKUP.md): database backups and restore (`scripts/backup.sh`, `scripts/restore.sh`)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture, business rules, collections, permission matrix
+- [docs/STAFF_GUIDE.md](docs/STAFF_GUIDE.md): a short guide for each role
 
 ## File storage
 
