@@ -1,0 +1,36 @@
+# Render Blueprint: one web service runs the Express API and serves the built React client
+# (same origin, so the secure session cookie works without cross-site settings).
+# The database is MongoDB Atlas; paste its connection string into MONGODB_URI when prompted.
+services:
+  - type: web
+    name: the-print-shop
+    runtime: node
+    plan: free            # preview. Use "starter" or higher for real use (no sleep, persistent disk possible)
+    region: frankfurt
+    buildCommand: cd server && npm ci --include=dev && npm run build && cd ../client && npm ci --include=dev && npm run build
+    startCommand: cd server && node dist/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false       # Atlas connection string, entered in the Render dashboard
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: STORAGE_DRIVER
+        value: local      # switch to gdrive once the business's Google credentials are added
+      - key: LOCAL_STORAGE_DIR
+        value: /tmp/printshop-files   # NOTE: wiped on every redeploy/restart on the free plan
+      - key: MAX_UPLOAD_MB
+        value: "25"
+      # --- Preview/demo only: remove both for the real business deployment ---
+      - key: DEMO_SEED_IF_EMPTY
+        value: "true"     # loads demo staff + sample jobs when the database has no users
+      - key: VITE_SHOW_DEMO_LOGINS
+        value: "true"     # shows the one-click demo logins on the sign-in page

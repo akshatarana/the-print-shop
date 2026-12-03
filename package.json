@@ -1,0 +1,17 @@
+{
+  "name": "the-print-shop",
+  "private": true,
+  "description": "The Print Shop – Office Workflow Management System (MERN)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "install:all": "npm ci --prefix server && npm ci --prefix client",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "seed": "npm run seed --prefix server",
+    "test": "npm test --prefix server",
+    "test:ui": "node client/e2e/ui-smoke.cjs",
+    "build": "npm run build --prefix server && npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "db:up": "docker compose up -d mongo"
+  }
+}
