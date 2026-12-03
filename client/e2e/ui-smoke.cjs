@@ -164,7 +164,9 @@ async function openJob(page, num, tab) {
       page.on('pageerror', (e) => pageErrors.push(`visitor: ${e.message}`));
       await page.goto(BASE + '/products');
       await page.getByRole('heading', { name: 'Our products' }).waitFor();
+      await page.getByRole('link', { name: /Flex Banners/ }).waitFor();
       await page.getByRole('tab', { name: 'Signage' }).click();
+      await page.getByRole('link', { name: /Flex Banners/ }).waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
       assert.equal(await page.getByRole('link', { name: /Flex Banners/ }).count(), 0, 'category filter should hide other categories');
       await page.getByRole('link', { name: /Shop Front Signboards/ }).click();
       await page.getByRole('heading', { name: 'Shop Front Signboards', level: 1 }).waitFor();
@@ -200,6 +202,49 @@ async function openJob(page, num, tab) {
       await page.goto(BASE + '/board');
       for (const col of ['Confirmed', 'Design', 'Customer Approval', 'Quality Check', 'Delivery']) await page.getByText(col, { exact: false }).first().waitFor();
       await page.getByText(newJobNumber).first().waitFor();
+      await ctx.close();
+    });
+
+    await step('Operations validates and imports jobs from a CSV', async () => {
+      const csvPath = path.join(os.tmpdir(), 'ui-smoke-jobs.csv');
+      fs.writeFileSync(csvPath, [
+        'customer_phone,customer_name,company,job_type,description,dimensions,unit,quantity,material,finishing,priority,stage,production_deadline,delivery_date,order_value,amount_paid,legacy_ref',
+        '+971 55 777 0001,Imported Cafe,,Menu Boards,Two menu boards,,,2,,,high,design,,,"1,800",900,UI-OLD-1',
+        '+971 55 777 0002,,,Banner,,,,1,,,,,,,,,UI-OLD-2',
+      ].join('\n'));
+      const { ctx, page } = await session(browser, 'alisha@printshop.demo');
+      await page.goto(BASE + '/jobs');
+      await page.getByRole('button', { name: 'Import jobs' }).click();
+      await page.getByLabel('File to import').setInputFiles(csvPath);
+      await page.getByRole('button', { name: 'Validate' }).click();
+      const summary = page.getByTestId('import-summary');
+      await summary.getByText('1 with errors').waitFor();
+      await summary.getByText(/Row 3: customer_name is required/).waitFor();
+      await page.getByRole('button', { name: 'Import 1 jobs' }).click();
+      await toast(page, 'Imported 1 jobs');
+      await page.keyboard.press('Escape');
+      await page.goto(BASE + '/jobs?q=Menu Boards');
+      await page.getByText('Imported Cafe').locator('visible=true').first().waitFor();
+      await ctx.close();
+    });
+
+    await step('Owner gives Support the expenses permission, then resets the role', async () => {
+      const { ctx, page } = await session(browser, 'owner@printshop.demo');
+      await page.goto(BASE + '/staff');
+      await page.getByRole('tab', { name: 'Role permissions' }).click();
+      const box = page.getByLabel('Customer Support: Record expenses');
+      await box.check();
+      await page.getByLabel('Customer Support: See prices, payments and balances').check();
+      await page.getByRole('button', { name: 'Save permissions' }).click();
+      await toast(page, 'Role permissions saved');
+      await page.getByText('customised').first().waitFor();
+      const sup = await session(browser, 'support@printshop.demo');
+      await sup.page.goto(BASE + '/expenses');
+      await sup.page.getByRole('heading', { name: 'Expenses' }).first().waitFor();
+      await page.getByRole('button', { name: 'Reset to default' }).click();
+      await toast(page, 'reset to its default permissions');
+      assert.equal(await page.getByLabel('Customer Support: Record expenses').isChecked(), false);
+      await sup.ctx.close();
       await ctx.close();
     });
   } catch { /* reported below */ }

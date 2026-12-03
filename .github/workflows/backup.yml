@@ -1,0 +1,104 @@
+# Nightly MongoDB backup with an automatic test restore.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   MONGODB_URI        the production connection string (same value as on Render)
+#   BACKUP_PASSPHRASE  a long random passphrase; keep a copy in the owner's password manager.
+#                      Backups are encrypted with it before upload, so they stay private even
+#                      if this repository is public. Without it a backup cannot be restored.
+#
+# Each run: dump the database → restore it into a throwaway MongoDB and check the data is
+# readable → encrypt → keep it as a workflow artifact for 30 days. See docs/BACKUP.md.
+name: Nightly database backup
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 01:30 Gulf Standard Time every night
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MONGO_IMAGE: mongo:7
+    steps:
+      - name: Check secrets
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          missing=""
+          [ -n "$MONGODB_URI" ] || missing="$missing MONGODB_URI"
+          [ -n "$BACKUP_PASSPHRASE" ] || missing="$missing BACKUP_PASSPHRASE"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets before backups can run:$missing (see docs/BACKUP.md)"
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 16 ]; then
+            echo "::error::BACKUP_PASSPHRASE must be at least 16 characters"
+            exit 1
+          fi
+
+      - name: Dump database
+        id: dump
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: |
+          mkdir -p backups
+          name="printshop-$(date -u +%Y%m%d-%H%M%S).archive.gz"
+          docker run --rm -e MONGODB_URI -v "$PWD/backups:/backups" "$MONGO_IMAGE" \
+            sh -c "mongodump --uri=\"\$MONGODB_URI\" --archive=/backups/$name --gzip --quiet"
+          test -s "backups/$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Backup size: $(du -h "backups/$name" | cut -f1)"
+
+      - name: Test restore into a throwaway database
+        run: |
+          docker run -d --name verify "$MONGO_IMAGE" >/dev/null
+          for i in $(seq 1 30); do docker exec verify mongosh --quiet --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break; sleep 2; done
+          docker run --rm --network container:verify -v "$PWD/backups:/backups" "$MONGO_IMAGE" \
+            mongorestore --uri=mongodb://127.0.0.1:27017 --archive="/backups/${{ steps.dump.outputs.name }}" --gzip --quiet
+          docker exec verify mongosh --quiet --eval '
+            const skip = ["admin", "local", "config"];
+            let users = 0, jobs = 0, total = 0;
+            for (const d of db.adminCommand({ listDatabases: 1 }).databases) {
+              if (skip.includes(d.name)) continue;
+              const x = db.getSiblingDB(d.name);
+              for (const c of x.getCollectionNames()) {
+                const n = x.getCollection(c).countDocuments();
+                total += n;
+                if (c === "users") users += n;
+                if (c === "jobs") jobs += n;
+                print(`${d.name}.${c}: ${n}`);
+              }
+            }
+            print(`Restored ${total} documents (${users} users, ${jobs} jobs)`);
+            if (users === 0) { print("Restore check failed: no users in the backup"); quit(1); }
+          '
+          docker rm -f verify >/dev/null
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          f="backups/${{ steps.dump.outputs.name }}"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "$f.gpg" "$f"
+          shred -u "$f"
+          ls -l backups
+
+      - name: Keep backup for 30 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dump.outputs.name }}.gpg
+          path: backups/${{ steps.dump.outputs.name }}.gpg
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0

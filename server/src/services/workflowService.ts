@@ -23,6 +23,19 @@ export const STAGE_LABEL: Record<JobStage, string> = {
   cancelled: 'Cancelled',
 };
 
+/** The default "next action" shown on a job once it reaches each stage (staff can still edit it). */
+export const NEXT_ACTION_BY_STAGE: Record<JobStage, string> = {
+  confirmed: 'Assign designer',
+  design: 'Prepare artwork and submit for approval',
+  customer_approval: 'Get customer approval on artwork',
+  production: 'Produce job',
+  quality_check: 'Complete quality check',
+  delivery: 'Deliver / install and record completion',
+  completed: 'None – job complete',
+  on_hold: 'Resolve hold reason and resume',
+  cancelled: 'None – job cancelled',
+};
+
 const idx = (s: JobStage) => (JOB_STAGES as readonly string[]).indexOf(s);
 
 /**
@@ -151,6 +164,8 @@ export async function changeStage(
       job.cancelReason = opts.reason;
     }
     if (toStage === 'production' && !job.startDate) job.startDate = new Date();
+    // Keep "next action" in step with the workflow unless staff typed a custom one for the old stage.
+    if (!job.nextAction || job.nextAction === NEXT_ACTION_BY_STAGE[from]) job.nextAction = NEXT_ACTION_BY_STAGE[toStage];
     job.stage = toStage;
     await job.save({ session });
 

@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { ImportDialog } from '@/components/ImportDialog';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { Download, Plus, Upload, Users } from 'lucide-react';
-import { api, errorMessage, http } from '@/services/api';
+import { Plus, Upload, Users } from 'lucide-react';
+import { api, errorMessage } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useDebounce } from '@/hooks/useData';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, Field, Loading, PageHeader, Pagination } from '@/components/common';
 import { P, SOURCES } from '@/utils/constants';
 import { fdate } from '@/utils/format';
@@ -50,49 +51,6 @@ export function CustomerDialog({ open, onOpenChange, customer, onDone }: { open:
           <Field label="Notes" className="sm:col-span-2"><Textarea rows={2} {...register('notes')} /></Field>
           <DialogFooter className="sm:col-span-2"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" loading={isSubmitting}>Save</Button></DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const qc = useQueryClient();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
-  const run = async (commit: boolean) => {
-    if (!file) return;
-    const form = new FormData();
-    form.append('file', file);
-    setBusy(true);
-    try {
-      const r = await api.upload(`/customers/import${commit ? '?commit=true' : ''}`, form);
-      setPreview(r);
-      if (commit) { toast.success(`Imported ${r.inserted} customers`); qc.invalidateQueries({ queryKey: ['customers'] }); }
-    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
-  };
-  const template = async () => {
-    const r = await http.get('/customers/import/template', { responseType: 'blob' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(r.data); a.download = 'customers-import-template.csv'; a.click();
-  };
-  return (
-    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setPreview(null); setFile(null); } }}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader><DialogTitle>Import customers</DialogTitle><DialogDescription>Upload a CSV or Excel (.xlsx) file using the template columns. Rows are validated first; nothing is saved until you confirm. Existing phone numbers are skipped.</DialogDescription></DialogHeader>
-        <div className="space-y-3">
-          <Button variant="link" className="h-auto p-0" onClick={template}><Download /> Download CSV template</Button>
-          <Input type="file" accept=".csv,.xlsx" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); }} />
-          {preview && (
-            <div className="rounded-md border bg-muted/40 p-3 text-sm">
-              <p>{preview.totalRows} rows · <b>{preview.valid}</b> ready to import · {preview.skippedExisting} already exist · {preview.errors.length} with errors{preview.committed && ` · ${preview.inserted} imported`}</p>
-              {preview.errors.length > 0 && <ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5 text-xs text-red-700">{preview.errors.map((e: any) => <li key={e.row}>Row {e.row}: {e.message}</li>)}</ul>}
-            </div>
-          )}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" disabled={!file} loading={busy && !preview} onClick={() => run(false)}>Validate</Button>
-          <Button disabled={!preview || preview.committed || !preview.valid} loading={busy && !!preview} onClick={() => run(true)}>Import {preview?.valid ?? ''} customers</Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -134,7 +92,10 @@ export default function CustomersPage() {
         </>
       )}
       <CustomerDialog open={dlg === 'new'} onOpenChange={(o) => setDlg(o ? 'new' : null)} onDone={(c) => { qc.invalidateQueries({ queryKey: ['customers'] }); nav(`/customers/${c._id}`); }} />
-      <ImportDialog open={dlg === 'import'} onOpenChange={(o) => setDlg(o ? 'import' : null)} />
+      <ImportDialog open={dlg === 'import'} onOpenChange={(o) => setDlg(o ? 'import' : null)} title="Import customers" noun="customers"
+        description="Upload a CSV or Excel (.xlsx) file using the template columns. Rows are validated first; nothing is saved until you confirm. Existing phone numbers are skipped."
+        endpoint="/customers/import" templateFile="customers-import-template.csv" invalidate={['customers']}
+        summary={(r) => <>{r.totalRows} rows · <b>{r.valid}</b> ready to import · {r.skippedExisting} already exist</>} />
     </div>
   );
 }

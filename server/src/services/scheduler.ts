@@ -1,4 +1,6 @@
-import { Job, JobTask, Enquiry } from '../models';
+import { Job, JobTask, Enquiry, Role, User, Setting } from '../models';
+import { P } from '../config/permissions';
+import { toMajor } from '../utils/money';
 import { notify, usersWithRoles } from './notificationService';
 import { logger } from '../utils/logger';
 
@@ -29,7 +31,47 @@ export async function runReminderSweep(now = new Date()) {
   for (const e of followUps) {
     await notify([e.assignedTo], { type: 'enquiry.follow_up', title: `Follow up enquiry ${e.reference} today`, link: `/enquiries/${e._id}`, dedupeKey: `followup:${e._id}:${dayKey}` });
   }
-  return { overdueTasks: overdueTasks.length, overdueJobs: overdueJobs.length, approaching: approaching.length, followUps: followUps.length };
+  const overduePayments = await remindOverduePayments(now, dayKey);
+  return { overdueTasks: overdueTasks.length, overdueJobs: overdueJobs.length, approaching: approaching.length, followUps: followUps.length, overduePayments };
+}
+
+const DAY = 86400000;
+
+/**
+ * Overdue payments: a job with an outstanding balance whose payment due date has passed
+ * (or, for approved credit terms, whose completion date + credit days has passed).
+ * Only people whose role can see money are told, on day 1, 3, 7 and then weekly.
+ */
+async function remindOverduePayments(now: Date, dayKey: string) {
+  const jobs = await Job.find({
+    stage: { $ne: 'cancelled' },
+    balance: { $gt: 0 },
+    $or: [{ paymentDueDate: { $lt: now } }, { paymentDueDate: null, 'creditTerms.approved': true, completedAt: { $ne: null } }],
+  })
+    .select('jobNumber balance paymentDueDate creditTerms completedAt customer')
+    .populate('customer', 'name company')
+    .lean();
+  const roles = await Role.find({ permissions: P.FINANCE_VIEW }).distinct('key');
+  const finance = (await User.find({ role: { $in: roles }, active: true }).select('_id').lean()).map((u) => u._id);
+  const currency = ((await Setting.findById('global').lean()) as any)?.currency ?? 'AED';
+  let count = 0;
+  for (const j of jobs as any[]) {
+    const due: Date | null = j.paymentDueDate ?? (j.completedAt && j.creditTerms?.days != null ? new Date(new Date(j.completedAt).getTime() + j.creditTerms.days * DAY) : null);
+    if (!due || due >= now) continue;
+    count++;
+    const daysLate = Math.floor((now.getTime() - due.getTime()) / DAY) + 1;
+    if (!(daysLate === 1 || daysLate === 3 || daysLate % 7 === 0)) continue;
+    const who = j.customer ? j.customer.company || j.customer.name : 'customer';
+    await notify(finance, {
+      type: 'payment.overdue',
+      title: `Payment overdue on ${j.jobNumber} (${who})`,
+      message: `${currency} ${toMajor(j.balance).toLocaleString('en', { minimumFractionDigits: 2 })} outstanding, ${daysLate} day${daysLate === 1 ? '' : 's'} past due`,
+      link: `/jobs/${j._id}?tab=payments`,
+      job: j._id,
+      dedupeKey: `payment-overdue:${j._id}:${dayKey}`,
+    });
+  }
+  return count;
 }
 
 export function startScheduler(intervalMs = 15 * 60 * 1000) {

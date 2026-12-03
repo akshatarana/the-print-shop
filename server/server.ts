@@ -2,6 +2,7 @@ import { env } from './src/config/env';
 import { connectDB } from './src/config/db';
 import { createApp } from './src/app';
 import { syncDefaultRoles } from './src/services/roleService';
+import { runMigrations } from './src/migrations';
 import { startScheduler } from './src/services/scheduler';
 import { logger } from './src/utils/logger';
 import { User } from './src/models';
@@ -10,6 +11,7 @@ import { seedDemoProducts } from './src/scripts/lib/demoProducts';
 
 async function main() {
   await connectDB();
+  await runMigrations();
   await syncDefaultRoles();
   // Hosted demo/preview only: load demo staff + sample jobs when the database has no users yet.
   // Never set DEMO_SEED_IF_EMPTY on the real business deployment.

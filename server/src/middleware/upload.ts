@@ -32,3 +32,23 @@ function makeUploader(allowed: string[], requireDesignExt: boolean) {
 export const uploadImages = makeUploader(IMAGE_MIME, false);
 /** Artwork, references, quotations, evidence. */
 export const uploadDocs = makeUploader([...IMAGE_MIME, ...DOC_MIME], true);
+
+/** CSV / Excel files for the customer and job import (browsers report CSV under several types). */
+const SHEET_MIME = [
+  'text/csv',
+  'text/plain',
+  'application/csv',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/octet-stream',
+];
+export const uploadSpreadsheet = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!SHEET_MIME.includes(file.mimetype) || !/\.(csv|xlsx)$/i.test(file.originalname)) {
+      return cb(ApiError.badRequest('Upload a .csv or .xlsx file (use the template)'));
+    }
+    cb(null, true);
+  },
+});

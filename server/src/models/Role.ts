@@ -7,6 +7,8 @@ const roleSchema = new Schema(
     name: { type: String, required: true },
     description: String,
     permissions: { type: [String], default: [] },
+    /** Set when the owner edits this role in the app; startup sync then leaves its permissions alone. */
+    customized: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

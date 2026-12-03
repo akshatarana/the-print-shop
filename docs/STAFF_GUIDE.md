@@ -26,11 +26,15 @@ Sign in at the business's app address. Your dashboard shows what needs your atte
 - Record payments in the job's **Payments** tab, and verify them once the money is confirmed. Only verified payments count.
 - Use **Charge / discount**, **Change order value** and **Reverse** for corrections, always with a reason. Nothing is ever deleted.
 - Record expenses under **Expenses**. Reports and exports are under **Reports**.
+- Import jobs from your old spreadsheet with **Jobs → Import jobs** (template inside).
+- You get a reminder when a job's payment due date passes with money still owed.
 
 **Owner**
-- Add and deactivate staff, and view what each role can do, under **Staff**. Changing role permissions is planned for a later milestone.
+- Add and deactivate staff under **Staff**, and change what each role can do under **Staff → Role permissions**. See the [administrator guide](ADMIN_GUIDE.md).
 - Business details, job types and checklists are under **Settings**.
 - **Activity** is the full audit log.
 - Only the owner can record a production override, and it needs a reason.
+
+**Next action:** each job shows what should happen next. It updates by itself when the stage changes, unless someone typed their own.
 
 **Why a button is disabled:** the job card lists the controls that aren't met yet, for example "Customer artwork approval" or "Advance verified / credit terms".

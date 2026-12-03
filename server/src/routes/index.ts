@@ -3,7 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { P } from '../config/permissions';
 import { authorize, authorizeAny, requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { uploadDocs, uploadImages } from '../middleware/upload';
+import { uploadDocs, uploadImages, uploadSpreadsheet } from '../middleware/upload';
 import { asyncHandler as h } from '../utils/asyncHandler';
 import { env } from '../config/env';
 import { idParam } from '../validators/common';
@@ -21,11 +21,12 @@ import * as reports from '../controllers/reportController';
 import * as dash from '../controllers/dashboardController';
 import * as misc from '../controllers/miscController';
 import * as products from '../controllers/productController';
+import * as jobImport from '../controllers/jobImportController';
 
 const r = Router();
 const id = validate(idParam, 'params');
 
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: env.isTest ? 1000 : 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { success: false, error: { code: 'RATE_LIMIT', message: 'Too many sign-in attempts. Try again in 15 minutes.' } } });
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: env.isProd ? 20 : 1000, standardHeaders: 'draft-7', legacyHeaders: false, message: { success: false, error: { code: 'RATE_LIMIT', message: 'Too many sign-in attempts. Try again in 15 minutes.' } } });
 
 // ---- Auth ----
 r.post('/auth/login', loginLimiter, validate(v.loginSchema), h(auth.login));
@@ -57,6 +58,8 @@ r.post('/users', authorize(P.STAFF_MANAGE), validate(v.createUserSchema), h(user
 r.patch('/users/:id', authorize(P.STAFF_MANAGE), id, validate(v.updateUserSchema), h(users.updateUser));
 r.post('/users/:id/reset-password', authorize(P.STAFF_MANAGE), id, validate(v.resetPasswordSchema), h(users.resetPassword));
 r.get('/roles', authorize(P.STAFF_MANAGE), h(users.listRoles));
+r.put('/roles/:key/permissions', authorize(P.SETTINGS_MANAGE), validate(v.roleKeyParam, 'params'), validate(v.rolePermissionsSchema), h(users.updateRolePermissions));
+r.post('/roles/:key/reset', authorize(P.SETTINGS_MANAGE), validate(v.roleKeyParam, 'params'), h(users.resetRolePermissions));
 
 // ---- Dashboard / search / notifications ----
 r.get('/dashboard', authorize(P.DASHBOARD_VIEW), h(dash.dashboard));
@@ -69,7 +72,7 @@ r.post('/notifications/:id/read', id, h(misc.markRead));
 // ---- Customers ----
 r.get('/customers', authorize(P.CUSTOMERS_VIEW), h(customers.listCustomers));
 r.get('/customers/import/template', authorize(P.CUSTOMERS_IMPORT), h(customers.importTemplate));
-r.post('/customers/import', authorize(P.CUSTOMERS_IMPORT), uploadDocs.single('file'), h(customers.importCustomers));
+r.post('/customers/import', authorize(P.CUSTOMERS_IMPORT), uploadSpreadsheet.single('file'), h(customers.importCustomers));
 r.post('/customers', authorize(P.CUSTOMERS_MANAGE), validate(v.customerSchema), h(customers.createCustomer));
 r.get('/customers/:id', authorize(P.CUSTOMERS_VIEW), id, h(customers.getCustomer));
 r.patch('/customers/:id', authorize(P.CUSTOMERS_MANAGE), id, validate(v.customerUpdateSchema), h(customers.updateCustomer));
@@ -87,6 +90,8 @@ r.post('/enquiries/:id/convert', authorize(P.ENQUIRIES_CONVERT), id, validate(v.
 
 // ---- Jobs ----
 const viewJobs = authorizeAny(P.JOBS_VIEW_ALL, P.JOBS_VIEW_ASSIGNED);
+r.get('/jobs/import/template', authorize(P.JOBS_IMPORT), h(jobImport.jobImportTemplate));
+r.post('/jobs/import', authorize(P.JOBS_IMPORT), uploadSpreadsheet.single('file'), h(jobImport.importJobs));
 r.get('/jobs', viewJobs, validate(v.jobListQuery, 'query'), h(jobs.listJobs));
 r.get('/jobs/board', viewJobs, h(jobs.board));
 r.get('/jobs/:id', viewJobs, id, h(jobs.getJob));

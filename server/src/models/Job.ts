@@ -43,6 +43,7 @@ const jobSchema = new Schema(
     // ---- Financial (stripped from responses for roles without finance:view) ----
     orderValue: { type: Number, default: 0, min: 0 }, // minor units
     invoiceRef: { type: String, maxlength: 80 },
+    legacyRef: { type: String, maxlength: 80, index: true, sparse: true },
     paymentDueDate: Date,
     creditTerms: {
       approved: { type: Boolean, default: false },

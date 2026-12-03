@@ -8,6 +8,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/scripts/seed.ts",
+    "migrate": "tsx src/scripts/migrate.ts",
+    "migrate:prod": "node dist/src/scripts/migrate.js",
     "create-owner": "tsx src/scripts/createOwner.ts",
     "google-auth": "tsx src/scripts/googleAuth.ts",
     "test": "vitest run"
