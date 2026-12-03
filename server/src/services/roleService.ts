@@ -16,9 +16,19 @@ export function invalidateRoleCache() {
   cache = null;
 }
 
+/**
+ * Creates/refreshes the five roles on startup. Roles the owner has customised keep their
+ * permissions; the owner role always has every permission so the business can't lock itself out.
+ */
 export async function syncDefaultRoles() {
   for (const [key, def] of Object.entries(DEFAULT_ROLES)) {
-    await Role.updateOne({ key }, { $set: { name: def.name, description: def.description, permissions: def.permissions } }, { upsert: true });
+    const existing = await Role.findOne({ key }).select('customized').lean();
+    const keepCustom = key !== 'owner' && existing?.customized;
+    await Role.updateOne(
+      { key },
+      { $set: { name: def.name, description: def.description, ...(keepCustom ? {} : { permissions: def.permissions, customized: false }) } },
+      { upsert: true },
+    );
   }
   invalidateRoleCache();
 }

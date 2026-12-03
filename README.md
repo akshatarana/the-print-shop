@@ -4,15 +4,17 @@ A private web app for a printing and signage business. It tracks every job from 
 
 **Stack (MERN):** MongoDB + Mongoose · Express (TypeScript) · React 19 + Vite + Tailwind · Node.js 22.
 
-## What's in milestone 1
+## Features
 
-- Five roles enforced on the server: Owner/Admin, Accounts & Operations, Customer Support, Designer, Production/Installation. Roles are stored as data, and the owner can view the role matrix in the app.
+- Five roles enforced on the server: Owner/Admin, Accounts & Operations, Customer Support, Designer, Production/Installation. Roles are stored as data, and the owner can change each role's permissions in the app.
 - Enquiries, customers, quotations, and convert-to-job with a unique job number (`PS-YYYY-NNNN`, generated inside a transaction).
 - The job card, a 7-stage workflow plus On Hold and Cancelled, and a Kanban board with drag and drop.
 - Production gates: artwork approval recorded (or an owner override with a reason), AND advance verified (or credit terms). Dispatch requires a passed QC. Completion requires delivery done and a zero balance (or credit terms).
 - Tasks, artwork versions, customer approvals with evidence, production photos (compressed, filed by job number), QC checklists, handovers, deliveries and installations.
 - Payments, adjustments, reversals and refunds, all append-only. Balance = Order + Charges − Discounts − Verified payments + Refunds. Expenses can be voided but never deleted.
-- In-app notifications and reminders, global search, 10 reports with CSV/Excel export, customer import.
+- In-app notifications and reminders (overdue tasks, jobs, payments; deadlines; follow-ups), global search, 10 reports with CSV/Excel export.
+- Customer and job import from CSV/Excel with a validated dry run first. Imported jobs get new job numbers, keep their old reference, and carry over amounts paid.
+- Nightly encrypted database backups with an automatic test restore (GitHub Actions), and database migrations that apply on startup.
 - Audit log, rate limiting, CSRF protection, account lockout, and an httpOnly session cookie.
 - **Public product catalogue** at `/products`, with no sign-in. It has categories, search, product pages and a quote form. Each quote request creates a website enquiry and notifies Support and Accounts & Operations. Staff with `products:manage` (Owner, Accounts & Operations, Support) edit products and photos under **Product Catalogue**. Archived products are hidden, never deleted.
 
@@ -49,6 +51,10 @@ On an empty production database (no demo data), create the owner, then add staff
 OWNER_NAME="Full Name" OWNER_EMAIL="owner@yourbusiness.com" OWNER_PASSWORD="a-long-password" npm run create-owner --prefix server
 ```
 
+## Database migrations
+
+Data changes ship as migrations in `server/src/migrations/index.ts`. The server applies pending ones on startup. To check: `npm run migrate --prefix server -- --status`.
+
 ## Tests
 
 ```bash
@@ -62,7 +68,11 @@ npm run test:ui   # browser end-to-end through the real UI (needs the dev server
 - [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md): connecting the business's Google Drive
 - [docs/BACKUP.md](docs/BACKUP.md): database backups and restore (`scripts/backup.sh`, `scripts/restore.sh`)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture, business rules, collections, permission matrix
+- [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md): every environment variable and secret
+- [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md): for the owner: staff, roles, imports, overrides, backups
 - [docs/STAFF_GUIDE.md](docs/STAFF_GUIDE.md): a short guide for each role
+- [docs/TESTING.md](docs/TESTING.md): automated tests and the go-live acceptance checklist
+- [docs/HANDOVER.md](docs/HANDOVER.md): ownership, go-live checklist and staff training plan
 
 ## File storage
 
@@ -77,5 +87,7 @@ Files are never public. Every download goes through the API's permission check.
 ```
 client/   React app (src/{components,layouts,pages,features,hooks,services,context,routes,utils})
 server/   Express API (src/{config,controllers,middleware,models,routes,services,validators,utils}, server.ts)
-docs/     Deployment and setup guides
+docs/     Deployment, admin, staff, testing and handover guides
+scripts/  Manual backup and restore
+.github/  Nightly backup workflow
 ```

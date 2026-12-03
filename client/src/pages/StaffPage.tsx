@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, EmptyState, Field, Loading, PageHeader, Pill } from '@/components/common';
-import { ROLE_LABEL } from '@/utils/constants';
+import { P, ROLE_LABEL } from '@/utils/constants';
 import { ago } from '@/utils/format';
 
 export default function StaffPage() {
@@ -51,25 +51,104 @@ export default function StaffPage() {
           )}
         </TabsContent>
         <TabsContent value="roles">
-          {roles.isLoading ? <Loading /> : (
-            <Card>
-              <CardHeader><CardTitle className="text-base">Permission matrix</CardTitle><p className="text-sm text-muted-foreground">Enforced by the server on every request. Changes to the matrix are made in code (server/src/config/permissions.ts) so they are reviewed and versioned.</p></CardHeader>
-              <CardContent className="overflow-x-auto p-0 sm:p-0">
-                <table className="w-full text-xs">
-                  <thead><tr className="border-b bg-muted/40"><th className="px-3 py-2 text-left">Permission</th>{roles.data.roles.map((r: any) => <th key={r.key} className="px-2 py-2 text-center">{r.name}</th>)}</tr></thead>
-                  <tbody>{roles.data.permissions.map((p: string) => (
-                    <tr key={p} className="border-b"><td className="px-3 py-1.5 font-mono">{p}</td>{roles.data.roles.map((r: any) => <td key={r.key} className="text-center">{r.permissions.includes(p) ? <span className="text-emerald-600">●</span> : <span className="text-slate-300">–</span>}</td>)}</tr>
-                  ))}</tbody>
-                </table>
-              </CardContent>
-            </Card>
-          )}
+          {roles.isLoading ? <Loading /> : roles.data && <RolesEditor data={roles.data} />}
         </TabsContent>
       </Tabs>
       {dlg?.kind === 'new' && <UserDialog onClose={() => setDlg(null)} onDone={refresh} />}
       {dlg?.kind === 'edit' && <UserDialog u={dlg.u} self={dlg.u._id === user?.id} onClose={() => setDlg(null)} onDone={refresh} />}
       {dlg?.kind === 'pw' && <PasswordDialog u={dlg.u} onClose={() => setDlg(null)} />}
     </div>
+  );
+}
+
+/** Permission matrix. The owner can tick/untick permissions for every role except Owner; the server re-checks every change. */
+function RolesEditor({ data }: { data: { roles: any[]; permissions: { key: string; group: string; label: string; sensitive?: boolean }[] } }) {
+  const qc = useQueryClient();
+  const { can } = useAuth();
+  const editable = can(P.SETTINGS_MANAGE);
+  const [draft, setDraft] = useState<Record<string, Set<string>>>({});
+  const [saving, setSaving] = useState(false);
+  const current = (r: any) => draft[r.key] ?? new Set<string>(r.permissions);
+  const dirty = Object.keys(draft);
+  const toggle = (r: any, p: string) => {
+    const next = new Set(current(r));
+    next.has(p) ? next.delete(p) : next.add(p);
+    setDraft({ ...draft, [r.key]: next });
+  };
+  const save = async () => {
+    setSaving(true);
+    try {
+      for (const key of dirty) await api.put(`/roles/${key}/permissions`, { permissions: [...draft[key]] });
+      toast.success('Role permissions saved. They apply to those staff straight away.');
+      setDraft({});
+    } catch (e) { toast.error(errorMessage(e)); } finally {
+      setSaving(false);
+      qc.invalidateQueries({ queryKey: ['roles'] });
+    }
+  };
+  const reset = async (r: any) => {
+    try {
+      await api.post(`/roles/${r.key}/reset`);
+      toast.success(`${r.name} reset to its default permissions`);
+      const { [r.key]: _, ...rest } = draft;
+      setDraft(rest);
+      qc.invalidateQueries({ queryKey: ['roles'] });
+    } catch (e) { toast.error(errorMessage(e)); }
+  };
+  const groups = [...new Set(data.permissions.map((p) => p.group))];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Role permissions</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {editable ? <>Tick what each role may do, then save. The Owner role always has full access. Items marked <span className="text-amber-600">●</span> expose money or admin controls; give them only to people who need them. Every change is recorded in the activity log.</>
+            : 'Enforced by the server on every request. Only the owner can change role permissions.'}
+        </p>
+      </CardHeader>
+      <CardContent className="max-h-[70vh] overflow-auto p-0 sm:p-0">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-20">
+            <tr className="border-b bg-slate-50">
+              <th className="sticky left-0 z-10 min-w-36 bg-slate-50 px-3 py-2 text-left">Permission</th>
+              {data.roles.map((r: any) => (
+                <th key={r.key} className="min-w-20 bg-slate-50 px-2 py-2 text-center align-bottom">
+                  <div>{r.name}</div>
+                  <div className="font-normal text-muted-foreground">{r.activeUsers} staff{r.customized && ' · customised'}</div>
+                  {editable && r.editable && r.customized && !draft[r.key] && <button type="button" className="font-normal text-primary underline" onClick={() => reset(r)}>Reset to default</button>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {groups.map((g) => (
+            <tbody key={g}>
+              <tr className="border-b bg-slate-50"><td className="sticky left-0 bg-slate-50 px-3 py-1.5 font-semibold">{g}</td><td colSpan={data.roles.length} /></tr>
+              {data.permissions.filter((p) => p.group === g).map((p) => (
+                <tr key={p.key} className="border-b">
+                  <td className="sticky left-0 bg-white px-3 py-1.5">{p.label}{p.sensitive && <span className="ml-1 text-amber-600" title="Sensitive">●</span>}</td>
+                  {data.roles.map((r: any) => {
+                    const on = current(r).has(p.key);
+                    return (
+                      <td key={r.key} className="text-center">
+                        {editable && r.editable
+                          ? <input type="checkbox" className="size-4 accent-primary" checked={on} onChange={() => toggle(r, p.key)} aria-label={`${r.name}: ${p.label}`} />
+                          : on ? <span className="text-emerald-600" aria-label="allowed">✓</span> : <span className="text-slate-300" aria-label="not allowed">–</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </CardContent>
+      {editable && dirty.length > 0 && (
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t bg-white p-3">
+          <span className="mr-auto text-sm text-muted-foreground">Unsaved changes to {dirty.map((k) => data.roles.find((r: any) => r.key === k)?.name).join(', ')}</span>
+          <Button variant="outline" onClick={() => setDraft({})}>Discard</Button>
+          <Button loading={saving} onClick={save}>Save permissions</Button>
+        </div>
+      )}
+    </Card>
   );
 }
 

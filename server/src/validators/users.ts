@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALL_PERMISSIONS, type Permission } from '../config/permissions';
 import { ROLE_KEYS } from '../config/permissions';
 import { optStr, reqStr } from './common';
 export const createUserSchema = z.object({
@@ -17,3 +18,7 @@ export const updateUserSchema = z.object({
   active: z.boolean().optional(),
 });
 export const resetPasswordSchema = z.object({ password: z.string().min(10).max(200) });
+export const roleKeyParam = z.object({ key: z.enum(ROLE_KEYS) });
+export const rolePermissionsSchema = z.object({
+  permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(100),
+});

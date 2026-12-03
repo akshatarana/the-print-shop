@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ClipboardList, Download } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Download, Upload } from 'lucide-react';
+import { ImportDialog } from '@/components/ImportDialog';
 import { api, http } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useDebounce, useStaff } from '@/hooks/useData';
@@ -25,6 +26,7 @@ export default function JobsPage() {
   const f = { stage: sp.get('stage') ?? '', priority: sp.get('priority') ?? '', assignee: sp.get('assignee') ?? '', deadline: sp.get('deadline') ?? '', paymentStatus: sp.get('paymentStatus') ?? '' };
   const set = (k: string, v: string) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); n.delete('page'); setSp(n); };
   const fin = can(P.FINANCE_VIEW);
+  const [importOpen, setImportOpen] = useState(false);
   const { data: staff } = useStaff();
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['jobs', f, dq, page], queryFn: () => api.getPaged('/jobs', { ...f, q: dq, page }), placeholderData: keepPreviousData, refetchInterval: 30_000 });
   const overdue = (j: any) => !['completed', 'cancelled'].includes(j.stage) && isOverdue(j.productionDeadline);
@@ -37,7 +39,20 @@ export default function JobsPage() {
   return (
     <div>
       <PageHeader title="Jobs" description={can(P.JOBS_VIEW_ALL) ? 'All jobs from confirmation to completion' : 'Jobs assigned to you'}
-        actions={can(P.DATA_EXPORT) && <Button variant="outline" onClick={exportCsv}><Download /> Export overdue</Button>} />
+        actions={<>
+          {can(P.JOBS_IMPORT) && <Button variant="outline" onClick={() => setImportOpen(true)}><Upload /> Import jobs</Button>}
+          {can(P.DATA_EXPORT) && <Button variant="outline" onClick={exportCsv}><Download /> Export overdue</Button>}
+        </>} />
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} title="Import jobs" noun="jobs" endpoint="/jobs/import"
+        templateFile="jobs-import-template.csv" invalidate={['jobs', 'customers', 'dashboard']}
+        description="Bring in jobs from your previous system or spreadsheet. Each row becomes a job with a new PS number; rows are checked first and nothing is saved until you confirm."
+        help={<ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+          <li>Required: <b>customer_phone</b> and <b>job_type</b>. New customers also need <b>customer_name</b>; existing ones are matched by phone.</li>
+          <li><b>stage</b>: confirmed, design, customer_approval, production, quality_check, delivery, completed or on_hold (default confirmed).</li>
+          <li>Dates as 2026-12-31 or 31/12/2026. Amounts in normal currency, e.g. 1,250.50. <b>amount_paid</b> is saved as one verified payment.</li>
+          <li>Put your old job number in <b>legacy_ref</b>: the same ref is never imported twice, so a file can be re-run safely.</li>
+        </ul>}
+        summary={(r) => <>{r.totalRows} rows · <b>{r.valid}</b> ready to import · {r.newCustomers} new customers · {r.skippedExisting} already imported</>} />
       <Card className="mb-4 grid gap-2 p-3 sm:grid-cols-3 lg:grid-cols-6">
         <Input className="sm:col-span-3 lg:col-span-1" placeholder="Job no., customer, phone…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={f.stage} onChange={(e) => set('stage', e.target.value)} aria-label="Stage"><option value="">All stages</option><option value="active">All active</option>{Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>

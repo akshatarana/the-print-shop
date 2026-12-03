@@ -25,3 +25,4 @@ export * from './ActivityLog';
 export * from './FileReference';
 export * from './Setting';
 export * from './Product';
+export * from './Migration';

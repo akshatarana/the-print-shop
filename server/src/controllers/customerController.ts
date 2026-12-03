@@ -1,6 +1,4 @@
 import type { Request, Response } from 'express';
-import { parse } from 'csv-parse/sync';
-import ExcelJS from 'exceljs';
 import { Customer, Enquiry, Job, Interaction } from '../models';
 import { ApiError } from '../utils/ApiError';
 import { created, ok } from '../utils/response';
@@ -8,6 +6,7 @@ import { escapeRegex, getPagination, pageMeta } from '../utils/pagination';
 import { logActivity } from '../services/activityService';
 import { jobDTO, jobVisibilityFilter } from '../services/jobAccess';
 import { customerSchema } from '../validators/customers';
+import { readImportFile } from '../utils/importFile';
 
 export async function listCustomers(req: Request, res: Response) {
   const { page, limit, skip } = getPagination(req);
@@ -58,25 +57,8 @@ export async function importTemplate(_req: Request, res: Response) {
 
 /** Validated CSV/XLSX import. Dry run by default (?commit=true to save). Rows with errors are reported, never half-saved. */
 export async function importCustomers(req: Request, res: Response) {
-  const file = req.file;
-  if (!file) throw ApiError.badRequest('Attach a .csv or .xlsx file');
-  let rows: Record<string, string>[] = [];
-  if (/\.csv$/i.test(file.originalname)) {
-    rows = parse(file.buffer, { columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()), skip_empty_lines: true, trim: true });
-  } else if (/\.xlsx$/i.test(file.originalname)) {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(file.buffer as any);
-    const ws = wb.worksheets[0];
-    const header = (ws.getRow(1).values as any[]).slice(1).map((h) => String(h ?? '').trim().toLowerCase());
-    ws.eachRow((row, n) => {
-      if (n === 1) return;
-      const vals = (row.values as any[]).slice(1);
-      const obj: Record<string, string> = {};
-      header.forEach((h, i) => (obj[h] = vals[i] == null ? '' : String(typeof vals[i] === 'object' && vals[i].text ? vals[i].text : vals[i])));
-      rows.push(obj);
-    });
-  } else throw ApiError.badRequest('Only .csv and .xlsx files are supported');
-  if (rows.length > 5000) throw ApiError.badRequest('Import at most 5000 rows at a time');
+  const file = req.file!;
+  const rows = await readImportFile(req.file);
 
   const valid: any[] = [];
   const errors: { row: number; message: string }[] = [];
